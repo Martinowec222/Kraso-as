@@ -6,10 +6,12 @@
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const fd = d => new Date(d + 'T12:00:00').toLocaleDateString('cs-CZ');
   const MN = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'];
+  const MG = ['LEDNA', 'ÚNORA', 'BŘEZNA', 'DUBNA', 'KVĚTNA', 'ČERVNA', 'ČERVENCE', 'SRPNA', 'ZÁŘÍ', 'ŘÍJNA', 'LISTOPADU', 'PROSINCE'];
   const json = id => { try { return JSON.parse($(id).textContent); } catch (e) { return null; } };
   /* nastavení z build/data/site.json (číslo účtu, Formspree, e-mail) – placeholdery sem build vůbec nepustí */
   const CFG = Object.assign({ acc: '', form: '', email: '', payDays: 3 }, json('#cfg') || {});
-  const CAP = 5; /* maximální počet osob na jednom workshopu (jen informativní, počítadlo obsazenosti by vyžadovalo databázi) */
+  /* maximální počet osob je u každého workshopu jiný (pole „m“ v #ev); jen informativní, počítadlo obsazenosti by vyžadovalo databázi */
+  const capTxt = e => { const m = e && +e.m; if (!m) return ''; return m + (m === 1 ? ' osoba' : m < 5 ? ' osoby' : ' osob'); };
   const EV = json('#ev') || [];
   const events = () => EV.filter(e => e.d >= today()).sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
   const keyOf = e => `${e.d}|${e.w}|${e.t || ''}`;
@@ -19,10 +21,16 @@
   $$('.dt[data-dates]').forEach(el => {
     const x = el.dataset.dates.split(',').filter(Boolean).map(s => s.split(' ')).filter(a => a[0] >= today()).sort()[0];
     el.textContent = '📅 ' + (x ? fd(x[0]) + (x[1] ? ' · ' + x[1] : '') : 'termín připravujeme');
-    el.insertAdjacentHTML('afterend', `<p class="dt">👥 max. ${CAP} osob</p>`);
   });
-  /* stránka konkrétní dílny: upozornění na maximální počet osob pod cenou */
-  { const prc = $('.nar > .pr'); if (prc && $('#terms')) prc.insertAdjacentHTML('afterend', `<p><b>👥 Maximálně ${CAP} osob na workshopu</b></p>`); }
+  /* karty workshopů: nejbližší termín (datum v odznaku) a tlačítko Rezervovat */
+  $$('.wc[data-w]').forEach(c => {
+    const e = events().find(x => String(x.w) === c.dataset.w), b = c.querySelector('.wc-date'), r = c.querySelector('[data-res]');
+    if (!e) { if (b) b.hidden = true; if (r) r.outerHTML = '<span class="wc-soon">Termín připravujeme</span>'; return; }
+    if (b) { const d = new Date(e.d + 'T12:00:00'); b.innerHTML = `<b>${d.getDate()}.</b><span>${MG[d.getMonth()]}</span>`; b.setAttribute('aria-label', fd(e.d)); }
+    if (r) r.dataset.res = keyOf(e);
+  });
+  /* chybějící fotky z oslav (individuální workshopy) se tiše skryjí */
+  $$('.osl img').forEach(i => { const hide = () => { i.closest('.ph').remove(); const g = $('.osl'); if (g && !g.children.length) g.remove(); }; i.addEventListener('error', hide); if (i.complete && !i.naturalWidth) hide(); });
   const terms = $('#terms');
   if (terms) {
     $$('#terms .row').forEach(r => { if (r.dataset.d < today()) r.remove(); });
@@ -106,7 +114,7 @@
   /* 1) přehled termínů daného dne (z kalendáře) */
   function pickDay(ds) {
     const l = events().filter(e => e.d == ds);
-    open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mb" tabindex="-1"><h3 id="mt">${fd(ds)}</h3>${l.map(e => `<div class="pe"><b>${esc(e.n)}</b><br>${e.t ? esc(e.t) + ' · ' : ''}<span class="pr">${esc(e.p)} Kč</span> · 👥 max. ${CAP} osob<br><a href="dilna-${esc(e.s)}.html">Podrobnosti o dílně</a><br><button class="btn" type="button" data-res="${esc(keyOf(e))}">Rezervovat</button></div>`).join('')}<button class="btn s" type="button" data-close>Zavřít</button></div></div>`);
+    open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mb" tabindex="-1"><h3 id="mt">${fd(ds)}</h3>${l.map(e => `<div class="pe"><b>${esc(e.n)}</b><br>${e.t ? esc(e.t) + ' · ' : ''}<span class="pr">${esc(e.p)} Kč</span> ${e.m ? ' · 👥 max. ' + capTxt(e) : ''}<br><a href="dilna-${esc(e.s)}.html">Podrobnosti o dílně</a><br><button class="btn" type="button" data-res="${esc(keyOf(e))}">Rezervovat</button></div>`).join('')}<button class="btn s" type="button" data-close>Zavřít</button></div></div>`);
   }
 
   /* 2) formulář rezervace */
@@ -114,25 +122,27 @@
     const e = findEv(key); if (!e) return close();
     R.key = key; const v = R.drafts[key] || {};
     const off = !CFG.form;
-    open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt" data-sticky><div class="mb" tabindex="-1"><h3 id="mt">Rezervace</h3><p class="rs"><b>${esc(e.n)}</b><br>${when(e)} · <span class="pr">${esc(e.p)} Kč</span> · 👥 max. ${CAP} osob</p>
+    open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt" data-sticky><div class="mb" tabindex="-1"><h3 id="mt">Rezervace</h3><p class="rs"><b>${esc(e.n)}</b><br>${when(e)} · <span class="pr">${esc(e.p)} Kč</span> ${e.m ? ' · 👥 max. ' + capTxt(e) : ''}</p>
 ${off ? `<p class="note">Online rezervace zatím nejsou spuštěné. Rezervujte si prosím místo e-mailem na <a href="mailto:${esc(CFG.email)}?subject=${encodeURIComponent('Rezervace: ' + e.n + ' ' + when(e))}">${esc(CFG.email)}</a>.</p><div class="ra"><button class="btn s" type="button" data-close>Zavřít</button></div>` : `<form class="rf" novalidate data-res-form>
 <label for="rn">Jméno a příjmení</label><input id="rn" name="n" autocomplete="name" required value="${esc(v.n || '')}">
 <label for="rb">Datum narození <span class="opt">(účastníka, např. 24.12.2004 – použijeme pro platební QR kód)</span></label><input id="rb" name="b" inputmode="numeric" autocomplete="off" placeholder="24.12.2004" maxlength="12" required value="${esc(v.b || '')}">
 <label for="re">E-mail</label><input id="re" name="e" type="email" autocomplete="email" inputmode="email" required value="${esc(v.e || '')}">
 <label for="rp">Telefon</label><input id="rp" name="p" type="tel" autocomplete="tel" placeholder="+420 123 456 789" required value="${esc(v.p || '')}">
+<label for="rd">Adresa bydliště <span class="opt">(ulice a číslo, obec, PSČ)</span></label><input id="rd" name="d" autocomplete="street-address" placeholder="Hluboká 76, 738 01 Frýdek-Místek" maxlength="150" required value="${esc(v.d || '')}">
 <label for="rx">Poznámka <span class="opt">(nepovinné – např. jméno a věk dítěte)</span></label><textarea id="rx" name="x" rows="2" maxlength="500">${esc(v.x || '')}</textarea>
 <div class="hp" aria-hidden="true"><label for="rg">Nevyplňujte</label><input id="rg" name="_gotcha" tabindex="-1" autocomplete="off"></div>
 <label class="chk"><input type="checkbox" id="ra" name="a"${v.a ? ' checked' : ''} required> <span>Souhlasím s <a href="obchodni-podminky.html" target="_blank" rel="noopener">obchodními podmínkami</a> a beru na vědomí <a href="ochrana-osobnich-udaju.html" target="_blank" rel="noopener">zpracování osobních údajů</a>.</span></label>
 <p class="rerr" role="alert"></p>
 <div class="ra"><button class="btn" type="submit">Odeslat rezervaci</button><button class="btn s" type="button" data-close>Zrušit</button></div></form>`}</div></div>`, off ? null : '#rn');
   }
-  const formVals = f => ({ n: f.elements.n.value, b: f.elements.b.value, e: f.elements.e.value, p: f.elements.p.value, x: f.elements.x.value, a: f.elements.a.checked, g: f.elements._gotcha.value });
+  const formVals = f => ({ n: f.elements.n.value, b: f.elements.b.value, e: f.elements.e.value, p: f.elements.p.value, d: f.elements.d.value, x: f.elements.x.value, a: f.elements.a.checked, g: f.elements._gotcha.value });
   function checkRes(v) {
     if (v.n.trim().length < 2) return ['rn', 'Zadejte jméno a příjmení.'];
     if (!parseDob(v.b)) return ['rb', 'Zadejte platné datum narození ve tvaru 24.12.2004.'];
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.e.trim())) return ['re', 'Zadejte platný e-mail.'];
     const dg = v.p.replace(/\D/g, '');
     if (!/^[\d+\s()-]+$/.test(v.p.trim()) || dg.length < 9 || dg.length > 15) return ['rp', 'Zadejte platné telefonní číslo.'];
+    if (v.d.trim().length < 5 || !/[a-zA-Zá-žÁ-Ž]/.test(v.d)) return ['rd', 'Zadejte adresu bydliště (ulice, obec, PSČ).'];
     if (!v.a) return ['ra', 'Pro odeslání rezervace je potřeba souhlas s obchodními podmínkami.'];
     return null;
   }
@@ -146,7 +156,7 @@ ${off ? `<p class="note">Online rezervace zatím nejsou spuštěné. Rezervujte 
         body: JSON.stringify({
           _subject: `Rezervace ${vs}: ${e.n} ${when(e)} – ${v.n.trim()}`,
           'variabilní symbol (VS)': vs, workshop: e.n, termín: when(e), cena: e.p + ' Kč',
-          jméno: v.n.trim(), 'datum narození': v.b.trim(), email: v.e.trim(), telefon: v.p.trim(), poznámka: v.x.trim(),
+          jméno: v.n.trim(), 'datum narození': v.b.trim(), email: v.e.trim(), telefon: v.p.trim(), 'adresa bydliště': v.d.trim(), poznámka: v.x.trim(),
           'souhlas s OP': 'ano', _gotcha: v.g
         })
       });
@@ -197,7 +207,7 @@ ${IBAN ? `${qr ? `<div class="qrb" role="img" aria-label="QR kód pro platbu">${
     const t = e.target;
     if (t.closest('a[href="#"]')) e.preventDefault();
     const rs = t.closest('[data-res]'); if (rs) return R.done[rs.dataset.res] ? payWin(rs.dataset.res) : resForm(rs.dataset.res);
-    const ag = t.closest('[data-again]'); if (ag) { const d = R.done[ag.dataset.again]; delete R.done[ag.dataset.again]; if (d) R.drafts[ag.dataset.again] = { e: d.v.e, p: d.v.p }; return resForm(ag.dataset.again); }
+    const ag = t.closest('[data-again]'); if (ag) { const d = R.done[ag.dataset.again]; delete R.done[ag.dataset.again]; if (d) R.drafts[ag.dataset.again] = { e: d.v.e, p: d.v.p, d: d.v.d }; return resForm(ag.dataset.again); }
     const mv = t.closest('[data-mv]'); if (mv) { cm.setMonth(cm.getMonth() + +mv.dataset.mv); drawCal(); const b = $(`[data-mv="${mv.dataset.mv}"]`); if (b) b.focus(); return; }
     const day = t.closest('[data-day]'); if (day) return pickDay(day.dataset.day);
     const g = t.closest('[data-lbgo]'); if (g) return lb(li + +g.dataset.lbgo);

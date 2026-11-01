@@ -1,0 +1,44 @@
+/* Krasočas – karty workshopů, detail workshopu, fotky z oslav */
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:28px 22px}
+.wc{position:relative;display:flex;flex-direction:column;background:var(--card);border:2px dashed var(--sand);border-radius:var(--r);overflow:hidden;box-shadow:0 0 0 5px var(--card),3px 7px 14px rgba(46,43,132,.12);transition:transform .2s,border-color .2s}
+.wc:hover{border-color:var(--red);transform:translateY(-4px)}
+.wc-img{position:relative;display:block;aspect-ratio:4/3;background:var(--sand);line-height:0}
+.wc-img img{width:100%;height:100%;object-fit:cover;display:block}
+.wc-date{position:absolute;left:12px;top:12px;min-width:62px;padding:6px 8px 5px;border-radius:10px;background:var(--paper);color:var(--blue);text-align:center;line-height:1.05;box-shadow:0 2px 8px rgba(46,43,132,.28);font-weight:800}
+.wc-date b{display:block;font-family:var(--ff);font-size:1.5rem}
+.wc-date span{display:block;font-size:.62rem;letter-spacing:.06em;margin-top:2px}
+.wc-b{display:flex;flex-direction:column;flex:1;padding:16px 16px 16px}
+.wc-b h3{margin:0 0 6px;font-size:1.2rem}.wc-b h3 a{color:var(--blue);text-decoration:none}.wc-b h3 a:hover{color:var(--red)}
+.wc-s{margin:0 0 12px;color:var(--mut);font-size:.95rem}
+.wc-m{list-style:none;margin:0 0 14px;padding:0;color:var(--blue);font-weight:700;font-size:.93rem}
+.wc-m li{margin:0 0 3px}
+.wc-f{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wc-f .pr{font-size:1.25rem}
+.wc-soon{font-weight:700;color:var(--mut);font-size:.92rem}
+.wc-f .btn{padding:8px 20px}
+
+/* detail workshopu */
+.wd{max-width:1000px}
+.wd-g{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:34px;align-items:start}
+.wd .ph{aspect-ratio:auto;margin-bottom:12px}
+.wd .ph img{height:auto;object-fit:contain}
+.wd-ph .ph.big{border-bottom-width:28px}
+.wd-th{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.wd-th .ph{border-width:5px;border-bottom-width:5px;aspect-ratio:1;margin:0}
+.wd-th .ph img{height:100%;object-fit:cover}
+.wd-lead{font-size:1.15rem;font-weight:700;color:var(--blue);margin:0 0 14px}
+.wd-f{list-style:none;margin:0 0 18px;padding:14px 16px;background:var(--card);border:2px dashed var(--sand);border-radius:var(--r);display:grid;gap:4px;font-weight:700;color:var(--blue)}
+.wd-f .pr{font-size:1.2rem}
+.wd-t p{margin:0 0 12px}
+.wd-t .lead{margin-bottom:14px}
+@media(max-width:800px){.wd-g{grid-template-columns:1fr;gap:18px}}
+
+/* individuální workshopy: text vlevo, fotky z oslav vpravo */
+.ind{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:34px;align-items:start;max-width:1000px}
+.ind .nar{max-width:none}
+.osl{display:grid;gap:18px;padding-top:44px}
+.osl .ph{aspect-ratio:4/3;margin:0}
+.osl .ph:nth-child(odd){transform:rotate(-1.2deg)}.osl .ph:nth-child(even){transform:rotate(1.2deg)}
+@media(max-width:800px){.ind{grid-template-columns:1fr}.osl{grid-template-columns:1fr 1fr;padding-top:0}}
+@media(max-width:420px){.wgrid{grid-template-columns:1fr}.osl{grid-template-columns:1fr}}
+.ind:not(:has(.osl)){display:block;max-width:640px}
