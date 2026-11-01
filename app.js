@@ -29,8 +29,13 @@
     if (b) { const d = new Date(e.d + 'T12:00:00'); b.innerHTML = `<b>${d.getDate()}.</b><span>${MG[d.getMonth()]}</span>`; b.setAttribute('aria-label', fd(e.d)); }
     if (r) r.dataset.res = keyOf(e);
   });
-  /* chybějící fotky z oslav (individuální workshopy) se tiše skryjí */
-  $$('.osl img').forEach(i => { const hide = () => { i.closest('.ph').remove(); const g = $('.osl'); if (g && !g.children.length) g.remove(); }; i.addEventListener('error', hide); if (i.complete && !i.naturalWidth) hide(); });
+  /* fotky z oslav (individuální workshopy): zkusí i jiné přípony (.jpeg, .JPG, .png, .webp), úplně chybějící fotky se tiše skryjí */
+  $$('.osl img').forEach(i => {
+    const base = i.getAttribute('src').replace(/\.[A-Za-z0-9]+$/, ''), exts = ['jpg', 'jpeg', 'JPG', 'JPEG', 'png', 'PNG', 'webp']; let k = 0;
+    const hide = () => { const p = i.closest('.ph'); if (p) p.remove(); const g = $('.osl'); if (g && !g.children.length) g.remove(); };
+    const next = () => { if (i.dataset.last === i.src) return; i.dataset.last = i.src; k++; if (k < exts.length) i.src = base + '.' + exts[k]; else hide(); };
+    i.addEventListener('error', next); if (i.complete && !i.naturalWidth) next();
+  });
   const terms = $('#terms');
   if (terms) {
     $$('#terms .row').forEach(r => { if (r.dataset.d < today()) r.remove(); });
