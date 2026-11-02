@@ -31,7 +31,7 @@
   });
   /* fotky z oslav (individuální workshopy): zkusí i jiné přípony (.jpeg, .JPG, .png, .webp), úplně chybějící fotky se tiše skryjí */
   $$('.osl img').forEach(i => {
-    const base = i.getAttribute('src').replace(/\.[A-Za-z0-9]+$/, ''), exts = ['jpg', 'jpeg', 'JPG', 'JPEG', 'png', 'PNG', 'webp']; let k = 0;
+    const base = i.getAttribute('src').replace(/\.[A-Za-z0-9]+$/, ''), exts = ['webp', 'jpg', 'jpeg', 'JPG', 'JPEG', 'png', 'PNG']; let k = 0;
     const hide = () => { const p = i.closest('.ph'); if (p) p.remove(); const g = $('.osl'); if (g && !g.children.length) g.remove(); };
     const next = () => { if (i.dataset.last === i.src) return; i.dataset.last = i.src; k++; if (k < exts.length) i.src = base + '.' + exts[k]; else hide(); };
     i.addEventListener('error', next); if (i.complete && !i.naturalWidth) next();
