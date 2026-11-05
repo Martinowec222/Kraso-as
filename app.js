@@ -22,13 +22,25 @@
     const x = el.dataset.dates.split(',').filter(Boolean).map(s => s.split(' ')).filter(a => a[0] >= today()).sort()[0];
     el.textContent = '📅 ' + (x ? fd(x[0]) + (x[1] ? ' · ' + x[1] : '') : 'termín připravujeme');
   });
-  /* karty workshopů: nejbližší termín (datum v odznaku) a tlačítko Rezervovat */
-  $$('.wc[data-w]').forEach(c => {
-    const e = events().find(x => String(x.w) === c.dataset.w), b = c.querySelector('.wc-date'), r = c.querySelector('[data-res]');
-    if (!e) { if (b) b.hidden = true; if (r) r.outerHTML = '<span class="wc-soon">Termín připravujeme</span>'; return; }
-    if (b) { const d = new Date(e.d + 'T12:00:00'); b.innerHTML = `<b>${d.getDate()}.</b><span>${MG[d.getMonth()]}</span>`; b.setAttribute('aria-label', fd(e.d)); }
-    if (r) r.dataset.res = keyOf(e);
-  });
+  /* obsazené termíny: ručně v souboru obsazeno.json (např. {"obsazeno":["2026-11-02|kyanotypie"]}), web si ho načte při otevření stránky */
+  const FULLMAIL = 'krasocas@seznam.cz';
+  let FULL = new Set();
+  const isFull = e => !!e && (FULL.has(e.d + '|' + e.s) || e.f === 1);
+  const fullMail = e => `mailto:${FULLMAIL}?subject=${encodeURIComponent('Obsazený termín: ' + e.n + ' ' + fd(e.d))}`;
+  const act = e => isFull(e) ? `<span class="full"><b>Obsazeno</b> <a href="${esc(fullMail(e))}">Napsat e-mail</a></span>` : `<button class="btn" type="button" data-res="${esc(keyOf(e))}">Rezervovat</button>`;
+  /* karty workshopů (nejbližší volný termín, datum v odznaku, tlačítko) a řádky termínů na stránce workshopu */
+  function hydrate() {
+    $$('.wc[data-w]').forEach(c => {
+      const l = events().filter(x => String(x.w) === c.dataset.w), e = l.find(x => !isFull(x)) || l[0], b = c.querySelector('.wc-date'), a = c.querySelector('.act');
+      if (!e) { if (b) b.hidden = true; if (a) a.innerHTML = '<span class="wc-soon">Termín připravujeme</span>'; return; }
+      if (b) { const d = new Date(e.d + 'T12:00:00'); b.hidden = false; b.innerHTML = `<b>${d.getDate()}.</b><span>${MG[d.getMonth()]}</span>`; b.setAttribute('aria-label', fd(e.d)); }
+      c.classList.toggle('is-full', isFull(e));
+      if (a) a.innerHTML = act(e);
+    });
+    $$('#terms .row .act[data-k]').forEach(a => { const e = events().find(x => keyOf(x) === a.dataset.k); if (e) a.innerHTML = act(e); });
+  }
+  hydrate();
+  fetch('obsazeno.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { const l = j && (Array.isArray(j) ? j : j.obsazeno); if (Array.isArray(l) && l.length) { FULL = new Set(l.map(String)); hydrate(); } }).catch(() => {});
   /* fotky z oslav (individuální workshopy): zkusí i jiné přípony (.jpeg, .JPG, .png, .webp), úplně chybějící fotky se tiše skryjí */
   $$('.osl img').forEach(i => {
     const base = i.getAttribute('src').replace(/\.[A-Za-z0-9]+$/, ''), exts = ['webp', 'jpg', 'jpeg', 'JPG', 'JPEG', 'png', 'PNG']; let k = 0;
@@ -130,12 +142,13 @@
   /* 1) přehled termínů daného dne (z kalendáře) */
   function pickDay(ds) {
     const l = events().filter(e => e.d == ds);
-    open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mb" tabindex="-1"><h3 id="mt">${fd(ds)}</h3>${l.map(e => `<div class="pe"><b>${esc(e.n)}</b><br>${e.t ? esc(e.t) + ' · ' : ''}<span class="pr">${esc(e.p)} Kč</span> ${e.m ? ' · 👥 max. ' + capTxt(e) : ''}<br><a href="dilna-${esc(e.s)}.html">Podrobnosti o dílně</a><br><button class="btn" type="button" data-res="${esc(keyOf(e))}">Rezervovat</button></div>`).join('')}<button class="btn s" type="button" data-close>Zavřít</button></div></div>`);
+    open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mb" tabindex="-1"><h3 id="mt">${fd(ds)}</h3>${l.map(e => `<div class="pe"><b>${esc(e.n)}</b><br>${e.t ? esc(e.t) + ' · ' : ''}<span class="pr">${esc(e.p)} Kč</span> ${e.m ? ' · 👥 max. ' + capTxt(e) : ''}<br><a href="dilna-${esc(e.s)}.html">Podrobnosti o dílně</a><br>${act(e)}</div>`).join('')}<button class="btn s" type="button" data-close>Zavřít</button></div></div>`);
   }
 
   /* 2) formulář rezervace */
   function resForm(key) {
     const e = findEv(key); if (!e) return close();
+    if (isFull(e)) return open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mb" tabindex="-1"><h3 id="mt">Termín je obsazený</h3><p class="rs"><b>${esc(e.n)}</b><br>${when(e)}</p><p>Tento termín je bohužel plně obsazený. Pokud byste se přesto chtěli přihlásit, napište nám na <a href="${esc(fullMail(e))}">${FULLMAIL}</a> – rádi se podíváme, jestli se místo nenajde, nebo vám nabídneme jiný termín.</p><div class="ra"><a class="btn" href="${esc(fullMail(e))}">Napsat e-mail</a><button class="btn s" type="button" data-close>Zavřít</button></div></div></div>`, '[data-close]');
     R.key = key; const v = R.drafts[key] || {};
     const off = !CFG.form;
     open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt" data-sticky><div class="mb" tabindex="-1"><h3 id="mt">Rezervace</h3><p class="rs"><b>${esc(e.n)}</b><br>${when(e)} · <span class="pr">${esc(e.p)} Kč</span> ${e.m ? ' · 👥 max. ' + capTxt(e) : ''}</p>

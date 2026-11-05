@@ -42,3 +42,7 @@
 @media(max-width:800px){.ind{grid-template-columns:1fr}.osl{grid-template-columns:1fr 1fr;padding-top:0}}
 @media(max-width:420px){.wgrid{grid-template-columns:1fr}.osl{grid-template-columns:1fr}}
 .ind:not(:has(.osl)){display:block;max-width:640px}
+
+/* obsazené termíny */
+.full{font-weight:700;color:var(--mut);font-size:.92rem}.full b{color:var(--red);text-transform:uppercase;letter-spacing:.04em}
+.wc.is-full .wc-img img{filter:grayscale(.6) opacity(.85)}
