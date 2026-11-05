@@ -87,7 +87,7 @@
     return 'CZ' + String(98n - BigInt(b + '123500') % 97n).padStart(2, '0') + b;
   };
   const IBAN = CFG.acc ? czIban(CFG.acc) : '';
-  const ascii = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .,\-\/]/g, '');
+  const ascii = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 .,\-\/]/g, '');
   const qrSvg = txt => {
     if (typeof qrcode === 'undefined') return '';
     const q = qrcode(0, 'M'); q.addData(txt); q.make();
@@ -103,18 +103,29 @@
   const R = { key: '', drafts: {}, done: {} };
   const findEv = key => events().find(x => keyOf(x) === key);
   const when = e => `${fd(e.d)}${e.t ? ' · ' + e.t : ''}`;
-  /* datum narození „24.12.2004“ (příp. 24. 12. 2004, 24/12/2004 nebo 2004-12-24) → „20041224“; neplatné datum → null */
+  /* datum narození „24.12.2004“ (příp. 24. 12. 2004, 24/12/2004, 24,12,2004, 2004-12-24 nebo jen číslice 24122004 – iPhone nemá na číselné klávesnici tečku) → „20041224“; neplatné datum → null */
   const parseDob = s => {
     const t = String(s).trim();
-    const a = t.match(/^(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{4})$/), b = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const [y, mo, d] = a ? [+a[3], +a[2], +a[1]] : b ? [+b[1], +b[2], +b[3]] : [];
+    const a = t.match(/^(\d{1,2})\s*[./,-]\s*(\d{1,2})\s*[./,-]\s*(\d{4})$/), b = t.match(/^(\d{4})-(\d{2})-(\d{2})$/), c = t.match(/^(\d{2})(\d{2})(\d{4})$/);
+    const [y, mo, d] = a ? [+a[3], +a[2], +a[1]] : b ? [+b[1], +b[2], +b[3]] : c ? [+c[3], +c[2], +c[1]] : [];
     if (!y) return null;
     const dt = new Date(y, mo - 1, d, 12);
     if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d || y < 1900 || dt > new Date()) return null;
     return String(y) + pad(mo) + pad(d);
   };
-  /* variabilní symbol = datum narození RRRRMMDD + „88“ (10 číslic, max. délka VS), např. 24.12.2004 → 2004122488 */
-  const newVs = dob => parseDob(dob) + '88';
+  /* datum narození vždy ve tvaru 24.12.2004 (do e-mailu s rezervací) */
+  const fmtDob = s => { const k = parseDob(s); return k ? `${k.slice(6)}.${k.slice(4, 6)}.${k.slice(0, 4)}` : String(s).trim(); };
+  /* při psaní samých číslic doplní tečky: 04031977 → 04.03.1977 (vlastní tečky jinde, např. 4.3.1977, nechá být) */
+  const autoDots = el => {
+    const raw = el.value;
+    if (el.selectionStart !== raw.length) return;
+    if (![...raw].every((ch, i) => /\d/.test(ch) || (ch === '.' && (i === 2 || i === 5)))) return;
+    const g = raw.replace(/\D/g, '').slice(0, 8);
+    const out = g.length > 4 ? `${g.slice(0, 2)}.${g.slice(2, 4)}.${g.slice(4)}` : g.length > 2 ? `${g.slice(0, 2)}.${g.slice(2)}` : g;
+    if (out !== raw) el.value = out;
+  };
+  /* variabilní symbol = datum narození RRRRMMDD + „00“ (10 číslic, max. délka VS), např. 24.12.2004 → 2004122400 */
+  const newVs = dob => parseDob(dob) + '00';
 
   /* 1) přehled termínů daného dne (z kalendáře) */
   function pickDay(ds) {
@@ -130,7 +141,7 @@
     open(`<div class="mo" role="dialog" aria-modal="true" aria-labelledby="mt" data-sticky><div class="mb" tabindex="-1"><h3 id="mt">Rezervace</h3><p class="rs"><b>${esc(e.n)}</b><br>${when(e)} · <span class="pr">${esc(e.p)} Kč</span> ${e.m ? ' · 👥 max. ' + capTxt(e) : ''}</p>
 ${off ? `<p class="note">Online rezervace zatím nejsou spuštěné. Rezervujte si prosím místo e-mailem na <a href="mailto:${esc(CFG.email)}?subject=${encodeURIComponent('Rezervace: ' + e.n + ' ' + when(e))}">${esc(CFG.email)}</a>.</p><div class="ra"><button class="btn s" type="button" data-close>Zavřít</button></div>` : `<form class="rf" novalidate data-res-form>
 <label for="rn">Jméno a příjmení</label><input id="rn" name="n" autocomplete="name" required value="${esc(v.n || '')}">
-<label for="rb">Datum narození <span class="opt">(účastníka, např. 24.12.2004 – použijeme pro platební QR kód)</span></label><input id="rb" name="b" inputmode="numeric" autocomplete="off" placeholder="24.12.2004" maxlength="12" required value="${esc(v.b || '')}">
+<label for="rb">Datum narození <span class="opt">(účastníka, např. 24.12.2004 – stačí napsat jen číslice, tečky se doplní samy; použijeme pro platební QR kód)</span></label><input id="rb" name="b" inputmode="numeric" autocomplete="off" placeholder="24.12.2004" maxlength="12" required value="${esc(v.b || '')}">
 <label for="re">E-mail</label><input id="re" name="e" type="email" autocomplete="email" inputmode="email" required value="${esc(v.e || '')}">
 <label for="rp">Telefon</label><input id="rp" name="p" type="tel" autocomplete="tel" placeholder="+420 123 456 789" required value="${esc(v.p || '')}">
 <label for="rd">Adresa bydliště <span class="opt">(ulice a číslo, obec, PSČ)</span></label><input id="rd" name="d" autocomplete="street-address" placeholder="Hluboká 76, 738 01 Frýdek-Místek" maxlength="150" required value="${esc(v.d || '')}">
@@ -143,7 +154,7 @@ ${off ? `<p class="note">Online rezervace zatím nejsou spuštěné. Rezervujte 
   const formVals = f => ({ n: f.elements.n.value, b: f.elements.b.value, e: f.elements.e.value, p: f.elements.p.value, d: f.elements.d.value, x: f.elements.x.value, a: f.elements.a.checked, g: f.elements._gotcha.value });
   function checkRes(v) {
     if (v.n.trim().length < 2) return ['rn', 'Zadejte jméno a příjmení.'];
-    if (!parseDob(v.b)) return ['rb', 'Zadejte platné datum narození ve tvaru 24.12.2004.'];
+    if (!parseDob(v.b)) return ['rb', 'Zadejte platné datum narození, např. 24.12.2004 (nebo jen číslice 24122004).'];
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.e.trim())) return ['re', 'Zadejte platný e-mail.'];
     const dg = v.p.replace(/\D/g, '');
     if (!/^[\d+\s()-]+$/.test(v.p.trim()) || dg.length < 9 || dg.length > 15) return ['rp', 'Zadejte platné telefonní číslo.'];
@@ -161,7 +172,7 @@ ${off ? `<p class="note">Online rezervace zatím nejsou spuštěné. Rezervujte 
         body: JSON.stringify({
           _subject: `Rezervace ${vs}: ${e.n} ${when(e)} – ${v.n.trim()}`,
           'variabilní symbol (VS)': vs, workshop: e.n, termín: when(e), cena: e.p + ' Kč',
-          jméno: v.n.trim(), 'datum narození': v.b.trim(), email: v.e.trim(), telefon: v.p.trim(), 'adresa bydliště': v.d.trim(), poznámka: v.x.trim(),
+          jméno: v.n.trim(), 'datum narození': fmtDob(v.b), email: v.e.trim(), telefon: v.p.trim(), 'adresa bydliště': v.d.trim(), poznámka: v.x.trim(),
           'souhlas s OP': 'ano', _gotcha: v.g
         })
       });
@@ -225,6 +236,8 @@ ${IBAN ? `${qr ? `<div class="qrb" role="img" aria-label="QR kód pro platbu">${
   /* rozepsaný formulář si pamatujeme, takže zavřením (i Esc) se neztratí */
   document.addEventListener('input', e => {
     const f = e.target.closest('[data-res-form]'); if (!f) return;
+    /* tečky v datu narození doplníme sami (ne při mazání, aby šlo smazat i tečku) */
+    if (e.target.id === 'rb' && !/^delete/.test(e.inputType || '')) autoDots(e.target);
     if (R.key) R.drafts[R.key] = formVals(f);
     if (e.target.classList.contains('bad')) { e.target.classList.remove('bad'); e.target.removeAttribute('aria-invalid'); f.querySelector('.rerr').textContent = ''; }
   });
