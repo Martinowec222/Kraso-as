@@ -2,8 +2,8 @@
 .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:28px 22px}
 .wc{position:relative;display:flex;flex-direction:column;background:var(--card);border:2px dashed var(--sand);border-radius:var(--r);overflow:hidden;box-shadow:0 0 0 5px var(--card),3px 7px 14px rgba(46,43,132,.12);transition:transform .2s,border-color .2s}
 .wc:hover{border-color:var(--red);transform:translateY(-4px)}
-.wc-img{position:relative;display:block;aspect-ratio:4/3;background:var(--sand);line-height:0}
-.wc-img img{width:100%;height:100%;object-fit:cover;display:block}
+.wc-img { position: relative; display: block; aspect-ratio: 4 / 3; background: var(--sand); line-height: 0; overflow: hidden; }
+.wc-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .wc-date{position:absolute;left:12px;top:12px;min-width:62px;padding:6px 8px 5px;border-radius:10px;background:var(--paper);color:var(--blue);text-align:center;line-height:1.05;box-shadow:0 2px 8px rgba(46,43,132,.28);font-weight:800}
 .wc-date b{display:block;font-family:var(--ff);font-size:1.5rem}
 .wc-date span{display:block;font-size:.62rem;letter-spacing:.06em;margin-top:2px}
